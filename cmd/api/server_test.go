@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestHealthz(t *testing.T) {
-	e := newServer()
+	e := newServer(slog.New(slog.DiscardHandler))
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
@@ -34,6 +35,10 @@ func TestHealthz(t *testing.T) {
 	if got["version"] != version {
 		t.Errorf("version field = %q, expected %q", got["version"], version)
 	}
+	// Proves the middleware is registered on the real server.
+	if rec.Header().Get("X-Request-Id") == "" {
+		t.Error("response has no X-Request-Id header")
+	}
 }
 
 func TestHealthzWrongRequests(t *testing.T) {
@@ -49,7 +54,7 @@ func TestHealthzWrongRequests(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newServer()
+			e := newServer(slog.New(slog.DiscardHandler))
 			req := httptest.NewRequest(tt.method, tt.path, nil)
 			rec := httptest.NewRecorder()
 

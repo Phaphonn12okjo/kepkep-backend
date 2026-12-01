@@ -8,6 +8,7 @@ import (
 
 	"github.com/Phaphonn12okjo/kepkep-backend/internal/config"
 	"github.com/Phaphonn12okjo/kepkep-backend/internal/platform/logger"
+	"github.com/Phaphonn12okjo/kepkep-backend/internal/platform/middleware"
 	"github.com/labstack/echo/v4"
 )
 
@@ -17,9 +18,10 @@ func run() error {
 		return err
 	}
 
-	slog.SetDefault(logger.New(os.Stdout, cfg.LogLevel))
+	log := logger.New(os.Stdout, cfg.LogLevel)
+	slog.SetDefault(log)
 
-	e := newServer()
+	e := newServer(log)
 
 	slog.Info("server starting", "addr", cfg.HTTPAddr)
 
@@ -32,10 +34,12 @@ func run() error {
 
 // newServer creates the Echo server and registers every route. Tests call it
 // to send requests straight to the router, without opening a port.
-func newServer() *echo.Echo {
+func newServer(log *slog.Logger) *echo.Echo {
 	e := echo.New()
 	e.HideBanner = true // the startup banner is not JSON and would break JSON logs
 	e.HidePort = true
+
+	e.Use(middleware.RequestID(), middleware.AccessLog(log))
 
 	e.GET("/healthz", func(c echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]string{"status": "ok", "version": version})

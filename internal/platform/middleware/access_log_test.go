@@ -31,7 +31,7 @@ func serveLogged(t *testing.T, method, target string) (*httptest.ResponseRecorde
 	})
 
 	rec := httptest.NewRecorder()
-	e.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+	e.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, target, nil))
 
 	var lines []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {

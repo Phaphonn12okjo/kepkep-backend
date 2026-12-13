@@ -66,7 +66,7 @@ func TestRequestID(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := echo.New()
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			if tt.header != "" {
 				req.Header.Set(echo.HeaderXRequestID, tt.header)
 			}
@@ -117,7 +117,7 @@ func TestRequestIDIsUnique(t *testing.T) {
 
 	for range 100 {
 		rec := httptest.NewRecorder()
-		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+		c := e.NewContext(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), rec)
 		next := func(c echo.Context) error { return nil }
 
 		if err := RequestID()(next)(c); err != nil {

@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/Phaphonn12okjo/kepkep-backend/internal/platform/httperr"
 )
 
 func TestHealthz(t *testing.T) {
 	e := newServer(slog.New(slog.DiscardHandler))
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 
 	e.ServeHTTP(rec, req)
@@ -47,21 +49,40 @@ func TestHealthzWrongRequests(t *testing.T) {
 		method         string
 		path           string
 		expectedStatus int
+		expectedCode   string
 	}{
-		{name: "unknown path", method: http.MethodGet, path: "/health", expectedStatus: http.StatusNotFound},
-		{name: "wrong method", method: http.MethodPost, path: "/healthz", expectedStatus: http.StatusMethodNotAllowed},
+		{name: "unknown path", method: http.MethodGet, path: "/health", expectedStatus: http.StatusNotFound, expectedCode: httperr.CodeNotFound},
+		{name: "wrong method", method: http.MethodPost, path: "/healthz", expectedStatus: http.StatusMethodNotAllowed, expectedCode: httperr.CodeMethodNotAllowed},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newServer(slog.New(slog.DiscardHandler))
-			req := httptest.NewRequest(tt.method, tt.path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), tt.method, tt.path, nil)
 			rec := httptest.NewRecorder()
 
 			e.ServeHTTP(rec, req)
 
 			if rec.Code != tt.expectedStatus {
 				t.Errorf("%s %s: status = %d, expected %d", tt.method, tt.path, rec.Code, tt.expectedStatus)
+			}
+
+			// Proves httperr.Handler is set on the real server: the body has our
+			// {"error":{"code","message"}} shape, not Echo's {"message":...}.
+			var got struct {
+				Error struct {
+					Code    string `json:"code"`
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("body is not valid JSON: %v\nbody: %s", err, rec.Body.String())
+			}
+			if got.Error.Code != tt.expectedCode {
+				t.Errorf("code = %q, expected %q (body: %s)", got.Error.Code, tt.expectedCode, rec.Body.String())
+			}
+			if got.Error.Message == "" {
+				t.Errorf("message is empty (body: %s)", rec.Body.String())
 			}
 		})
 	}

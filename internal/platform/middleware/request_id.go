@@ -9,7 +9,7 @@ import (
 // validRequestID reports whether s is safe to use as a request ID: 1 to 64
 // characters, using only letters, digits, '-' and '_'.
 func validRequestID(s string) bool {
-	if len(s) <= 1 || len(s) >= 64 {
+	if len(s) < 1 || len(s) > 64 {
 		return false
 	}
 
